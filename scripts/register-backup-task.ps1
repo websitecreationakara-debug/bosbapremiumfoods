@@ -11,7 +11,7 @@
 # time (the next day's trigger will pick it back up).
 
 $TaskName = "Bosba-DailyBackupCheck"
-$ScriptPath = "D:\Ecommerce\Bosba Premium Foods\scripts\backup.cmd"
+$ScriptPath = "D:\Website\Ecommerce Website\BOSBA Premium Foods\scripts\backup.cmd"
 
 $Action = New-ScheduledTaskAction -Execute $ScriptPath
 
@@ -26,7 +26,7 @@ Register-ScheduledTask -TaskName $TaskName `
   -Action $Action `
   -Trigger $Trigger `
   -Settings $Settings `
-  -Description "Daily check (weekly-cadence, self-healing) D1 database export + source snapshot for Bosba Premium Foods, saved to D:\Ecommerce\Bosba Premium Foods\backups" `
+  -Description "Daily check (weekly-cadence, self-healing) D1 database export + source snapshot for Bosba Premium Foods, saved to D:\Backups\bosba" `
   -Force
 
 Write-Output "Registered scheduled task '$TaskName' - checks daily at 3:00 AM, backs up roughly weekly."
