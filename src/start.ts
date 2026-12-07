@@ -68,10 +68,17 @@ const mediaMiddleware = createMiddleware().server(async ({ next }) => {
   const [row] = await getDb().select().from(media).where(eq(media.key, key));
   if (!row?.data) return new Response("Not found", { status: 404 });
 
-  return new Response(row.data, {
+  return new Response(new Uint8Array(row.data), {
     headers: {
       "content-type": row.content_type ?? "application/octet-stream",
       "cache-control": "public, max-age=31536000, immutable",
+      // Belt-and-suspenders beyond upload-time validation: even if a scripted
+      // file somehow ended up stored (e.g. from data uploaded before this
+      // check existed), `sandbox` strips script execution/forms/popups from
+      // the response if it's ever opened directly or framed. <img> rendering
+      // elsewhere on the site is unaffected — this only governs responses
+      // loaded as their own browsing context.
+      "content-security-policy": "sandbox",
     },
   });
 });
