@@ -156,6 +156,11 @@
   }
   html {
     scroll-behavior: smooth;
+    /* Belt-and-braces: clips any element that overflows its container's
+       width (long unbroken text, a flex/grid child without min-width: 0,
+       etc.) instead of letting it widen the whole page and shift content
+       off the right edge on mobile. */
+    overflow-x: hidden;
   }
   body {
     @apply bg-background text-foreground;

@@ -517,7 +517,7 @@ function Checkout() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-0 sm:px-6 py-6 sm:py-12 grid lg:grid-cols-[1fr_400px] gap-6 sm:gap-10">
+    <div className="mx-auto max-w-5xl px-0 sm:px-6 py-6 sm:py-12 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-6 sm:gap-10">
       <form id="checkout-form" onSubmit={placeOrder} className="space-y-6 px-4 sm:px-0">
         <h1 className="font-display font-semibold tracking-tight text-3xl">Checkout</h1>
 
