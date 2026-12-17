@@ -29,17 +29,32 @@ const CF_ANALYTICS_TOKEN = "";
 
 const ORG_JSON_LD = {
   "@context": "https://schema.org",
-  "@type": "Organization",
+  "@type": "GroceryStore",
   name: "BOSBA Premium Foods",
   url: "https://bosbapremiumfoods.com",
   logo: "https://bosbapremiumfoods.com/logo.png",
+  image: "https://bosbapremiumfoods.com/logo.png",
   telephone: "+855 99 361 350",
+  email: "support@bosbapremiumfoods.com",
   address: {
     "@type": "PostalAddress",
-    streetAddress: "Sangkat Tuol Svay Prey Ti Muoy",
+    streetAddress: "St 388, Sangkat Tuol Svay Prey Ti Muoy",
     addressLocality: "Phnom Penh",
+    addressRegion: "Phnom Penh",
+    postalCode: "120106",
     addressCountry: "KH",
   },
+  geo: {
+    "@type": "GeoCoordinates",
+    latitude: 11.548438,
+    longitude: 104.907529,
+  },
+  sameAs: [
+    "https://www.facebook.com/bosbapremiumfoods",
+    "https://www.instagram.com/bosbapremiumfoods/",
+    "https://www.tiktok.com/@bosbapremiumfoods",
+    "https://www.google.com/maps/place/BOSBA+Premium+Foods/@11.548438,104.907529,17z/data=!3m1!4b1!4m6!3m5!1s0x3109516e2bd36141:0xbe1921100ab98275!8m2!3d11.548438!4d104.907529!16s%2Fg%2F11rnm7p528?hl=en",
+  ],
 };
 
 const WEBSITE_JSON_LD = {
