@@ -6,6 +6,7 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { handlePublicApi } from "./lib/public-api.server";
 import { buildGoogleShoppingFeedXml } from "./lib/google-shopping-feed.server";
+import { timingSafeEqual } from "./lib/timing-safe-equal";
 import { getDb } from "./db";
 import { products, product_variations, orders } from "./db/schema";
 
@@ -86,7 +87,7 @@ async function getServerEntry(): Promise<ServerEntry> {
 async function handleStockSync(request: Request): Promise<Response> {
   const secret = (env as { STOCK_SYNC_SECRET?: string }).STOCK_SYNC_SECRET;
   const auth = request.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!secret || !auth || !timingSafeEqual(auth, `Bearer ${secret}`)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { "content-type": "application/json" },
@@ -151,7 +152,7 @@ const POS_ORDER_STATUSES = ["pending", "processing", "shipped", "completed", "ca
 async function handlePosOrderStatus(request: Request): Promise<Response> {
   const secret = (env as { STOCK_SYNC_SECRET?: string }).STOCK_SYNC_SECRET;
   const auth = request.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!secret || !auth || !timingSafeEqual(auth, `Bearer ${secret}`)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { "content-type": "application/json" },
@@ -193,7 +194,7 @@ async function handlePosOrderStatus(request: Request): Promise<Response> {
 async function handleProductSearch(request: Request): Promise<Response> {
   const secret = (env as { STOCK_SYNC_SECRET?: string }).STOCK_SYNC_SECRET;
   const auth = request.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!secret || !auth || !timingSafeEqual(auth, `Bearer ${secret}`)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { "content-type": "application/json" },
@@ -249,7 +250,6 @@ async function handleProductSearch(request: Request): Promise<Response> {
   });
 }
 
-
 // Inbound side of order delete sync (POS -> site direction): NOVA POS calls this
 // when staff delete a synced order there, so the same order doesn't linger in this
 // site's admin. Deliberately a plain row delete with no side effects (no restock,
@@ -259,7 +259,7 @@ async function handleProductSearch(request: Request): Promise<Response> {
 async function handlePosOrderDelete(request: Request): Promise<Response> {
   const secret = (env as { STOCK_SYNC_SECRET?: string }).STOCK_SYNC_SECRET;
   const auth = request.headers.get("authorization");
-  if (!secret || auth !== `Bearer ${secret}`) {
+  if (!secret || !auth || !timingSafeEqual(auth, `Bearer ${secret}`)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { "content-type": "application/json" },
@@ -417,7 +417,6 @@ export default {
       }
     }
 
-    
     if (url.pathname === "/api/pos-order-delete" && request.method === "POST") {
       try {
         return withSecurityHeaders(await handlePosOrderDelete(request));
@@ -452,7 +451,10 @@ export default {
       } catch (error) {
         console.error(error);
         return withSecurityHeaders(
-          new Response("Internal error", { status: 500, headers: { "content-type": "text/plain" } }),
+          new Response("Internal error", {
+            status: 500,
+            headers: { "content-type": "text/plain" },
+          }),
         );
       }
     }

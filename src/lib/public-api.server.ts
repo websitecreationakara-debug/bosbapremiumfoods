@@ -11,6 +11,7 @@ import {
 } from "@/db/schema";
 import { applyPromo } from "@/lib/promotions";
 import { slugify, isUuid } from "@/lib/utils";
+import { timingSafeEqual } from "@/lib/timing-safe-equal";
 import {
   notifyPosOfNewProduct,
   notifyPosOfStockEdit,
@@ -148,8 +149,8 @@ function authLevel(request: Request): AuthLevel {
   const { PUBLIC_API_KEY: readKey, PUBLIC_API_WRITE_KEY: writeKey } = apiEnv();
   const key = presentedKey(request);
   if (!key) return "none";
-  if (writeKey && key === writeKey) return "write";
-  if (readKey && key === readKey) return writeKey ? "read" : "write";
+  if (writeKey && timingSafeEqual(key, writeKey)) return "write";
+  if (readKey && timingSafeEqual(key, readKey)) return writeKey ? "read" : "write";
   return "none";
 }
 
@@ -641,7 +642,10 @@ async function handleAddonPatch(request: Request, id: string): Promise<Response>
 }
 
 async function handleAddonDelete(request: Request, id: string): Promise<Response> {
-  const deleted = await getDb().delete(addons).where(eq(addons.id, id)).returning({ id: addons.id });
+  const deleted = await getDb()
+    .delete(addons)
+    .where(eq(addons.id, id))
+    .returning({ id: addons.id });
   if (deleted.length === 0) return json(request, { error: "Not found" }, 404);
   return json(request, { data: { id, deleted: true } });
 }
@@ -981,7 +985,8 @@ export async function handlePublicApi(request: Request): Promise<Response | null
       return json(request, { error: "Method not allowed" }, 405);
     }
     try {
-      if (isAddonCollection && request.method === "GET") return await handleAddonList(request, url, level);
+      if (isAddonCollection && request.method === "GET")
+        return await handleAddonList(request, url, level);
       if (isAddonCollection && request.method === "POST") return await handleAddonCreate(request);
       const addonId = decodeURIComponent(addonIdMatch![1]);
       if (request.method === "PATCH") return await handleAddonPatch(request, addonId);
@@ -1023,10 +1028,9 @@ export async function handlePublicApi(request: Request): Promise<Response | null
 
   const isCollection = url.pathname === "/api/v1/products";
   const idMatch = url.pathname.match(/^\/api\/v1\/products\/([^/]+)$/);
-  const variationMatch = url.pathname.match(
-    /^\/api\/v1\/products\/([^/]+)\/variations\/([^/]+)$/,
-  );
-  if (!isCollection && !idMatch && !variationMatch) return json(request, { error: "Not found" }, 404);
+  const variationMatch = url.pathname.match(/^\/api\/v1\/products\/([^/]+)\/variations\/([^/]+)$/);
+  if (!isCollection && !idMatch && !variationMatch)
+    return json(request, { error: "Not found" }, 404);
 
   const isWrite = ["POST", "PATCH", "DELETE"].includes(request.method);
   if (isWrite && level !== "write") {
