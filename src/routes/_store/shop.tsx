@@ -122,6 +122,18 @@ function Shop() {
     return true;
   });
 
+  // Rank each category by its place in the tree: top-level categories in admin order
+  // (/admin/categories drag order); within one, its subcategories in order, then products
+  // filed directly on the parent (no subcategory) last.
+  // `categories` already arrives ordered by sort_order, so index within it is sibling order.
+  const categoryRank = new Map<string, number>();
+  for (const top of topLevelCats) {
+    for (const child of childCatsOf(top.id)) categoryRank.set(child.id, categoryRank.size);
+    categoryRank.set(top.id, categoryRank.size);
+  }
+  // Uncategorised products (or ones filed under a since-deleted category) sort last.
+  const rankOf = (p: Product) => categoryRank.get(p.category_id ?? "") ?? categoryRank.size;
+
   const sorted = [...filtered].sort((a, b) => {
     switch (sort) {
       case "price-asc":
@@ -131,7 +143,9 @@ function Shop() {
       case "rating":
         return (b.rating ?? 0) - (a.rating ?? 0);
       default:
-        return 0; // "featured" — keep server order (newest first)
+        // "featured" — group by category then subcategory; within a group, `sort` is stable
+        // so the server order (admin drag order, then newest first) is preserved.
+        return rankOf(a) - rankOf(b);
     }
   });
 

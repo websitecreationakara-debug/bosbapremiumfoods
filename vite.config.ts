@@ -39,7 +39,21 @@ const useRemoteBindings = process.env.CF_VITE_REMOTE === "true";
 export default defineConfig({
   cloudflare: false,
   plugins: [
-    cloudflare({ viteEnvironment: { name: "ssr" }, remoteBindings: useRemoteBindings }),
+    cloudflare({
+      viteEnvironment: { name: "ssr" },
+      remoteBindings: useRemoteBindings,
+      // `remoteBindings: true` only proxies bindings that are marked `remote: true`, and
+      // wrangler.jsonc doesn't mark any — so without this, dev:live silently used the local
+      // D1. Flag it here (dev:live only) rather than in wrangler.jsonc so plain `npm run dev`
+      // and deploys are unaffected.
+      // Mutate in place and return nothing: the plugin merges a returned object with `defu`,
+      // which CONCATENATES arrays — returning d1_databases would duplicate the DB binding and
+      // the original (local) entry would win.
+      config: (workerConfig) => {
+        if (!useRemoteBindings) return;
+        for (const db of workerConfig.d1_databases ?? []) db.remote = true;
+      },
+    }),
     clientCloudflareWorkersStub,
   ],
   tanstackStart: {
