@@ -24,19 +24,22 @@ type ServerEntry = {
 // = Meta Pixel (raw base snippet in routes/__root.tsx), cloudflareinsights
 // = CF Web Analytics (edge-injected), nominatim = checkout address lookup,
 // fonts.* = Google Fonts, youtube.com = product video embeds (src/lib/youtube.ts),
-// chumnouykar.bcietech.com = Chumnouykar AI sales chat widget (routes/__root.tsx).
+// chumnouykar.bcietech.com = Chumnouykar AI sales chat widget (routes/__root.tsx,
+// currently disabled), *.salesmartly.com = Salesmartly live chat widget (same file,
+// active) -- wildcarded since the widget's own script calls out to other
+// Salesmartly subdomains (API/websocket, asset CDN) beyond the loader script's host.
 const CSP = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'self'",
   "form-action 'self'",
-  "script-src 'self' 'unsafe-inline' https://www.google.com https://www.gstatic.com https://analytics.tiktok.com https://connect.facebook.net https://static.cloudflareinsights.com https://chumnouykar.bcietech.com",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "script-src 'self' 'unsafe-inline' https://www.google.com https://www.gstatic.com https://analytics.tiktok.com https://connect.facebook.net https://static.cloudflareinsights.com https://chumnouykar.bcietech.com https://*.salesmartly.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.salesmartly.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://nominatim.openstreetmap.org https://www.google.com https://analytics.tiktok.com https://www.facebook.com https://static.cloudflareinsights.com https://cloudflareinsights.com https://chumnouykar.bcietech.com",
-  "frame-src 'self' https://www.google.com https://www.youtube.com",
+  "connect-src 'self' https://nominatim.openstreetmap.org https://www.google.com https://analytics.tiktok.com https://www.facebook.com https://static.cloudflareinsights.com https://cloudflareinsights.com https://chumnouykar.bcietech.com https://*.salesmartly.com wss://*.salesmartly.com",
+  "frame-src 'self' https://www.google.com https://www.youtube.com https://*.salesmartly.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "upgrade-insecure-requests",
