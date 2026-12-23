@@ -261,6 +261,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
             data-widget-key="wgt_Bgxs9SdWg4RE6vcJdpZp4SCuUsFt6KbZf7gTYALWaX4"
           />
         )}
+        {/* Salesmartly live chat widget */}
+        <script src="https://plugin-code.salesmartly.com/js/project_764441_796603_1783350385.js" />
       </head>
       <body>
         {children}
