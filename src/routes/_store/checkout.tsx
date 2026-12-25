@@ -36,7 +36,7 @@ import { promoCodeDiscount } from "@/lib/promo-code";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { LocationMap } from "@/components/checkout/location-map";
-import { CheckoutAddonPicker } from "@/components/product-addon-picker";
+import { CheckoutAddonPopup } from "@/components/product-addon-picker";
 import {
   MapPin,
   Check,
@@ -1014,9 +1014,16 @@ function Checkout() {
               ? `Continue to payment — $${total.toFixed(2)}`
               : `Place order — $${total.toFixed(2)}`}
         </Button>
-
-        <CheckoutAddonPicker productIds={cartProductIds} />
       </aside>
+
+      <CheckoutAddonPopup
+        productIds={cartProductIds}
+        freeDelivery={
+          deliveryMethod === "delivery" && discountedSubtotal < threshold
+            ? { subtotal: discountedSubtotal, threshold }
+            : null
+        }
+      />
 
       <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
         <DialogContent className="max-w-lg">
