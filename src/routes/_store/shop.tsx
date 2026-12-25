@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useCategories, useProducts } from "@/hooks/use-products";
+import { hiddenCategoryIds } from "@/lib/hidden-categories";
 import { ProductCard } from "@/components/product-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -50,7 +51,9 @@ export const Route = createFileRoute("/_store/shop")({
 function Shop() {
   const search = Route.useSearch();
   const { data: products = [], isLoading } = useProducts();
-  const { data: categories = [] } = useCategories();
+  const { data: allCategories = [] } = useCategories();
+  const hidden = hiddenCategoryIds(allCategories);
+  const categories = allCategories.filter((c) => !hidden.has(c.id));
   const { data: variations = [] } = useAllVariations();
   // Variable products price from their cheapest variation; simple products from
   // their own price.

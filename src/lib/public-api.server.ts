@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
-import { eq, and, asc, desc, inArray } from "drizzle-orm";
+import { eq, and, or, asc, desc, inArray, isNull, notInArray } from "drizzle-orm";
 import { getDb } from "@/db";
+import { withoutHiddenCategories } from "@/db/hidden-categories";
+import { hiddenCategoryIds } from "@/lib/hidden-categories";
 import {
   products,
   product_variations,
@@ -51,10 +53,10 @@ import {
 // src/db/schema.ts for what an addon is (a small separate catalog attached to
 // a product's checkout, never sold standalone on this site).
 //
-//   GET    /api/v1/categories        -> list, ordered by sort_order (no
-//                                       published/draft concept -- every row
-//                                       is returned). Supports `?limit` &
-//                                       `?offset`.
+//   GET    /api/v1/categories        -> list, ordered by sort_order (every row
+//                                       is returned; `hidden` is true for one
+//                                       switched off in admin or under one that
+//                                       is). Supports `?limit` & `?offset`.
 //   GET    /api/v1/categories/{id}   -> one category
 //   POST   /api/v1/categories        -> create; body = { name, slug,
 //                                       image_url?, parent_id? } (write key
@@ -489,8 +491,19 @@ async function handleList(request: Request, url: URL, level: AuthLevel): Promise
     .limit(limit)
     .offset(offset);
 
-  if (!statusParam || statusParam === "published") q.where(eq(products.status, "published"));
-  else if (statusParam !== "all") q.where(eq(products.status, statusParam));
+  // Other websites (the published list) never get hidden products; `status=all` is
+  // the POS's stock view and keeps them. Filtered in SQL so paging stays correct.
+  if (!statusParam || statusParam === "published") {
+    const hidden = [...hiddenCategoryIds(await getDb().select().from(categories))];
+    q.where(
+      and(
+        eq(products.status, "published"),
+        hidden.length
+          ? or(isNull(products.category_id), notInArray(products.category_id, hidden))
+          : undefined,
+      ),
+    );
+  } else if (statusParam !== "all") q.where(eq(products.status, statusParam));
 
   const rows = await q;
   const data = await assemble(rows);
@@ -511,7 +524,10 @@ async function handleGetOne(
     row = all.find((p) => slugify(p.title) === idOrSlug);
   }
   if (!row) return json(request, { error: "Not found" }, 404);
-  if (row.status !== "published" && level !== "write") {
+  if (
+    level !== "write" &&
+    (row.status !== "published" || (await withoutHiddenCategories([row])).length === 0)
+  ) {
     return json(request, { error: "Not found" }, 404);
   }
   const [data] = await assemble([row]);
@@ -656,12 +672,14 @@ async function handleCategoryList(request: Request, url: URL): Promise<Response>
   const limit = Math.min(Math.max(toNum(url.searchParams.get("limit")) ?? 500, 1), 1000);
   const offset = Math.max(Math.trunc(toNum(url.searchParams.get("offset")) ?? 0), 0);
 
-  const data: CategoryRow[] = await getDb()
+  // `hidden` is reported as effective (own switch or a parent's), so callers
+  // needn't walk the tree.
+  const rows: CategoryRow[] = await getDb()
     .select()
     .from(categories)
-    .orderBy(asc(categories.sort_order), asc(categories.created_at))
-    .limit(limit)
-    .offset(offset);
+    .orderBy(asc(categories.sort_order), asc(categories.created_at));
+  const hidden = hiddenCategoryIds(rows);
+  const data = rows.slice(offset, offset + limit).map((c) => ({ ...c, hidden: hidden.has(c.id) }));
 
   return json(request, { data, count: data.length, limit, offset });
 }

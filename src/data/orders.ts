@@ -25,6 +25,7 @@ import {
 import { getSessionUser, requireOrderViewer, requireStaff, requireUser } from "./_auth";
 import { validateCheckoutCustomer } from "@/lib/customer-validation";
 import { deriveFbc } from "./meta-capi";
+import { withoutHiddenCategories } from "@/db/hidden-categories";
 
 type OrderItem = { id: string; title: string; qty: number; price: number };
 
@@ -204,6 +205,7 @@ export const createOrder = createServerFn({ method: "POST" })
           sale_price: products.sale_price,
           stock: products.stock,
           promotion_id: products.promotion_id,
+          category_id: products.category_id,
         })
         .from(products)
         .where(inArray(products.id, ids)),
@@ -232,7 +234,11 @@ export const createOrder = createServerFn({ method: "POST" })
     const parentIds = [...new Set(varRows.map((v) => v.product_id))];
     const parents = parentIds.length
       ? await db
-          .select({ id: products.id, promotion_id: products.promotion_id })
+          .select({
+            id: products.id,
+            promotion_id: products.promotion_id,
+            category_id: products.category_id,
+          })
           .from(products)
           .where(inArray(products.id, parentIds))
       : [];
@@ -255,11 +261,16 @@ export const createOrder = createServerFn({ method: "POST" })
     // charged, regardless of what the client showed. applyPromo never raises the
     // price (an expired offer simply falls back to sale_price/price).
     const priceById = new Map<string, number>();
+    const sellable = new Set(
+      (await withoutHiddenCategories([...prodRows, ...parents])).map((p) => p.id),
+    );
     for (const p of prodRows) {
+      if (!sellable.has(p.id)) continue;
       const promo = p.promotion_id ? promoById.get(p.promotion_id) : undefined;
       priceById.set(p.id, applyPromo(p.sale_price ?? p.price, promo, now));
     }
     for (const v of varRows) {
+      if (!sellable.has(v.product_id)) continue;
       const pid = promoIdByParent.get(v.product_id);
       const promo = pid ? promoById.get(pid) : undefined;
       priceById.set(v.id, applyPromo(v.sale_price ?? v.price, promo, now));

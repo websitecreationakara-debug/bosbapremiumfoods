@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { products, product_variations, product_images, promotions } from "@/db/schema";
 import { slugify, isUuid } from "@/lib/utils";
 import { applyPromo } from "@/lib/promotions";
+import { withoutHiddenCategories } from "@/db/hidden-categories";
 import { requireManager } from "./_auth";
 import { notifyPosOfNewProduct, notifyPosOfStockEdit } from "@/lib/pos-sync";
 
@@ -102,7 +103,7 @@ export const listProducts = createServerFn({ method: "GET" })
       .from(products)
       .where(eq(products.status, "published"))
       .orderBy(asc(products.sort_order), desc(products.created_at));
-    return applyProductPromos(rows);
+    return applyProductPromos(await withoutHiddenCategories(rows));
   });
 
 // `id` may be a real UUID (old links, admin) or a title-derived slug (pretty
@@ -112,13 +113,13 @@ export const getProduct = createServerFn({ method: "GET" })
   .inputValidator((d: { id: string }) => d)
   .handler(async ({ data }) => {
     const db = getDb();
+    let match;
     if (isUuid(data.id)) {
-      const [row] = await db.select().from(products).where(eq(products.id, data.id));
-      if (row) return (await applyProductPromos([row]))[0];
+      [match] = await db.select().from(products).where(eq(products.id, data.id));
     }
-    const all = await db.select().from(products);
-    const match = all.find((p) => slugify(p.title) === data.id);
-    return match ? (await applyProductPromos([match]))[0] : null;
+    match ??= (await db.select().from(products)).find((p) => slugify(p.title) === data.id);
+    const [visible] = await withoutHiddenCategories(match ? [match] : []);
+    return visible ? (await applyProductPromos([visible]))[0] : null;
   });
 
 // Fired from the same real-visit trigger as the Meta Pixel/CAPI ViewContent event

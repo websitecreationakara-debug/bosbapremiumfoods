@@ -11,6 +11,8 @@ import { slugify } from "./lib/utils";
 import { productFromPrice, groupVariations } from "./lib/variants";
 import { metaDescription, metaAvailability, metaRetailerId } from "./lib/meta-catalog";
 import { productUrl, absoluteImageUrl } from "./lib/social/env.server";
+import { withoutHiddenCategories } from "@/db/hidden-categories";
+import { hiddenCategoryIds } from "@/lib/hidden-categories";
 
 const SITE = "https://bosbapremiumfoods.com";
 
@@ -128,20 +130,29 @@ const sitemapMiddleware = createMiddleware().server(async ({ next }) => {
   const db = getDb();
   const [prods, cats] = await Promise.all([
     db
-      .select({ id: products.id, title: products.title, updated_at: products.updated_at })
+      .select({
+        id: products.id,
+        title: products.title,
+        updated_at: products.updated_at,
+        category_id: products.category_id,
+      })
       .from(products)
-      .where(eq(products.status, "published")),
-    db.select({ slug: categories.slug }).from(categories),
+      .where(eq(products.status, "published"))
+      .then(withoutHiddenCategories),
+    db.select().from(categories),
   ]);
+  const hidden = hiddenCategoryIds(cats);
 
   const staticUrls = [
     { loc: `${SITE}/`, priority: "1.0" },
     { loc: `${SITE}/shop`, priority: "0.9" },
   ];
-  const catUrls = cats.map((c) => ({
-    loc: `${SITE}/shop?category=${encodeURIComponent(c.slug)}`,
-    priority: "0.7",
-  }));
+  const catUrls = cats
+    .filter((c) => !hidden.has(c.id))
+    .map((c) => ({
+      loc: `${SITE}/shop?category=${encodeURIComponent(c.slug)}`,
+      priority: "0.7",
+    }));
   const prodUrls = prods.map((p) => ({
     loc: `${SITE}/product/${slugify(p.title) || p.id}`,
     lastmod: p.updated_at ? new Date(p.updated_at).toISOString().slice(0, 10) : undefined,
@@ -190,7 +201,11 @@ const productFeedMiddleware = createMiddleware().server(async ({ next }) => {
 
   const db = getDb();
   const [prods, variations] = await Promise.all([
-    db.select().from(products).where(eq(products.status, "published")),
+    db
+      .select()
+      .from(products)
+      .where(eq(products.status, "published"))
+      .then(withoutHiddenCategories),
     db.select().from(product_variations),
   ]);
   const variationsByProduct = groupVariations(variations);
