@@ -13,7 +13,6 @@ import {
   listAddonCollections,
   listAddonCollectionItems,
   listProductAddonCollections,
-  getAddonsForProducts,
 } from "@/data/addons";
 import { listNavItems, listNavSections, listNavLinks } from "@/data/nav";
 import { listHeroSlides } from "@/data/banners";
@@ -126,17 +125,6 @@ export function useProductAddonCollections() {
   return useQuery({
     queryKey: ["product_addon_collections"],
     queryFn: () => listProductAddonCollections() as Promise<ProductAddonCollection[]>,
-  });
-}
-
-// Addons for every product currently in the cart, for the checkout page's
-// "Add-on" picker.
-export function useCartAddons(productIds: string[]) {
-  const key = [...productIds].sort().join(",");
-  return useQuery({
-    queryKey: ["product_addons", "cart", key],
-    queryFn: () => getAddonsForProducts({ data: { productIds } }) as Promise<Addon[]>,
-    enabled: productIds.length > 0,
   });
 }
 

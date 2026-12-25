@@ -3,15 +3,13 @@ import { useCart, itemKey, itemUnitPrice } from "@/hooks/use-cart";
 import { useStoreSettings } from "@/hooks/use-products";
 import { Button } from "@/components/ui/button";
 import { Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
-import { Progress } from "@/components/ui/progress";
+import { FreeDeliveryProgress } from "@/components/free-delivery-progress";
 import { Link } from "@tanstack/react-router";
 
 export function CartDrawer() {
   const { items, drawerOpen, setDrawerOpen, setQty, remove, subtotal } = useCart();
   const { data: settings } = useStoreSettings();
   const threshold = settings?.free_shipping_threshold ?? 50;
-  const progress = Math.min((subtotal / Number(threshold)) * 100, 100);
-  const remaining = Math.max(Number(threshold) - subtotal, 0);
 
   return (
     <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -37,18 +35,8 @@ export function CartDrawer() {
           </div>
         ) : (
           <>
-            <div className="px-6 py-4 space-y-2 border-b bg-muted">
-              <p className="text-xs font-medium">
-                {remaining > 0 ? (
-                  <>
-                    Spend <span className="font-bold text-brand">${remaining.toFixed(2)}</span> more
-                    for free delivery
-                  </>
-                ) : (
-                  <span className="text-brand font-bold">🎉 You qualify for free delivery!</span>
-                )}
-              </p>
-              <Progress value={progress} className="h-1.5" />
+            <div className="px-6 py-4 border-b bg-muted">
+              <FreeDeliveryProgress subtotal={subtotal} threshold={Number(threshold)} />
             </div>
 
             <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">

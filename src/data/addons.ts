@@ -1,7 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { addons, addon_collections, addon_collection_items, product_addon_collections } from "@/db/schema";
+import {
+  addons,
+  addon_collections,
+  addon_collection_items,
+  product_addon_collections,
+} from "@/db/schema";
 import { requireManager } from "./_auth";
 
 // ============================================================
@@ -156,33 +161,4 @@ export const setProductAddonCollections = createServerFn({ method: "POST" })
       );
     }
     return { ok: true };
-  });
-
-// Public: the addons to offer for a whole cart, resolved through every
-// product's linked collections and deduped (products can link to several
-// collections that happen to share an addon, and the cart can hold several
-// products). Shown on checkout. Draft/unpublished addons are excluded.
-export const getAddonsForProducts = createServerFn({ method: "GET" })
-  .inputValidator((d: { productIds: string[] }) => d)
-  .handler(async ({ data }) => {
-    if (data.productIds.length === 0) return [];
-
-    const rows = await getDb()
-      .select({ addon: addons })
-      .from(product_addon_collections)
-      .innerJoin(
-        addon_collection_items,
-        eq(addon_collection_items.addon_collection_id, product_addon_collections.addon_collection_id),
-      )
-      .innerJoin(addons, eq(addons.id, addon_collection_items.addon_id))
-      .where(inArray(product_addon_collections.product_id, data.productIds));
-
-    const seen = new Set<string>();
-    const list: (typeof addons.$inferSelect)[] = [];
-    for (const r of rows) {
-      if (r.addon.status !== "published" || seen.has(r.addon.id)) continue;
-      seen.add(r.addon.id);
-      list.push(r.addon);
-    }
-    return list.sort((a, b) => a.sort_order - b.sort_order);
   });

@@ -1,9 +1,21 @@
 import { useState } from "react";
-import { useCartAddons } from "@/hooks/use-products";
-import { useCart } from "@/hooks/use-cart";
+import {
+  useAddons,
+  useAddonCollections,
+  useAddonCollectionItems,
+  useProductAddonCollections,
+} from "@/hooks/use-products";
+import { useCart, itemKey, lineKey } from "@/hooks/use-cart";
 import { Button } from "@/components/ui/button";
-import { Minus, Plus, ImageIcon } from "lucide-react";
-import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { FreeDeliveryProgress } from "@/components/free-delivery-progress";
+import { Minus, Plus, ImageIcon, Truck, ArrowRight } from "lucide-react";
 import type { Addon, Product } from "@/lib/types";
 
 // Addons live in their own table/catalog (never the shop grid, never buyable
@@ -42,81 +54,144 @@ function addonToProduct(a: Addon): Product {
   };
 }
 
+// The stepper shows and changes how many are in the cart, so totals and the
+// free-delivery bar follow every click.
 function AddonRow({ addon }: { addon: Addon }) {
-  const { add } = useCart();
-  const [qty, setQty] = useState(1);
+  const { items, add, setQty } = useCart();
+  const key = lineKey(addon.id);
+  const qty = items.find((i) => itemKey(i) === key)?.qty ?? 0;
   const soldOut = addon.stock === 0;
 
   return (
     <div className="flex items-center gap-3 py-3">
       <div className="size-14 rounded-lg bg-muted overflow-hidden shrink-0 grid place-items-center text-muted-foreground">
         {addon.image_url ? (
-          <img src={addon.image_url} alt="" className="w-full h-full object-cover" />
+          <img src={addon.image_url} alt="" loading="lazy" className="w-full h-full object-cover" />
         ) : (
           <ImageIcon className="size-5" />
         )}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="font-medium text-sm leading-tight truncate">{addon.title}</p>
+        <p className="font-medium text-sm leading-tight line-clamp-2">{addon.title}</p>
         <p className="text-xs text-muted-foreground mt-0.5">
           {soldOut ? "Out of stock" : `$${addon.price.toFixed(2)}`}
         </p>
       </div>
       {!soldOut && (
-        <>
-          <div className="flex items-center gap-1 border rounded-full shrink-0">
-            <button
-              type="button"
-              onClick={() => setQty((q) => Math.max(1, q - 1))}
-              className="size-7 grid place-items-center hover:bg-muted rounded-full"
-              aria-label={`Decrease ${addon.title} quantity`}
-            >
-              <Minus className="size-3" />
-            </button>
-            <span className="text-xs font-semibold w-5 text-center">{qty}</span>
-            <button
-              type="button"
-              onClick={() => setQty((q) => (addon.stock == null ? q + 1 : Math.min(addon.stock, q + 1)))}
-              className="size-7 grid place-items-center hover:bg-muted rounded-full"
-              aria-label={`Increase ${addon.title} quantity`}
-            >
-              <Plus className="size-3" />
-            </button>
-          </div>
-          <Button
+        <div className="flex items-center gap-1 border border-brand/50 rounded-full shrink-0">
+          <button
             type="button"
-            size="sm"
-            variant="outline"
-            className="rounded-full shrink-0"
-            onClick={() => {
-              add(addonToProduct(addon), null, qty, { openDrawer: false });
-              toast.success(`${addon.title} added`);
-              setQty(1);
-            }}
+            onClick={() => setQty(key, qty - 1)}
+            disabled={qty === 0}
+            className="size-7 grid place-items-center hover:bg-muted rounded-full disabled:opacity-40"
+            aria-label={`Decrease ${addon.title} quantity`}
           >
-            Add
-          </Button>
-        </>
+            <Minus className="size-3" />
+          </button>
+          <span className="text-xs font-semibold w-5 text-center">{qty}</span>
+          <button
+            type="button"
+            onClick={() => add(addonToProduct(addon), null, 1, { openDrawer: false })}
+            disabled={addon.stock != null && qty >= addon.stock}
+            className="size-7 grid place-items-center hover:bg-muted rounded-full disabled:opacity-40"
+            aria-label={`Increase ${addon.title} quantity`}
+          >
+            <Plus className="size-3" />
+          </button>
+        </div>
       )}
     </div>
   );
 }
 
-// Shown on checkout — offers the union of addons for every product
-// currently in the cart.
-export function CheckoutAddonPicker({ productIds }: { productIds: string[] }) {
-  const { data: addonsList = [] } = useCartAddons(productIds);
-  if (addonsList.length === 0) return null;
+// The add-on collections linked to the basket's products, titled and ordered as
+// set up under Admin > Addons, each with its published add-ons. An add-on in
+// several collections is listed once, under the first.
+function useAddonGroups(productIds: string[]) {
+  const { data: addonsList = [] } = useAddons();
+  const { data: collections = [] } = useAddonCollections();
+  const { data: members = [] } = useAddonCollectionItems();
+  const { data: links = [] } = useProductAddonCollections();
+
+  const linked = new Set(
+    links.filter((l) => productIds.includes(l.product_id)).map((l) => l.addon_collection_id),
+  );
+  const listed = new Set<string>();
+  return collections
+    .filter((c) => c.active && linked.has(c.id))
+    .map((c) => {
+      const ids = new Set(
+        members.filter((m) => m.addon_collection_id === c.id).map((m) => m.addon_id),
+      );
+      const addons = addonsList.filter(
+        (a) => a.status === "published" && ids.has(a.id) && !listed.has(a.id),
+      );
+      addons.forEach((a) => listed.add(a.id));
+      return { id: c.id, title: c.title, addons };
+    })
+    .filter((g) => g.addons.length > 0);
+}
+
+// Pops up when the customer lands on checkout, if anything in the basket has
+// add-ons to offer. Closing it lasts until they leave the page.
+export function CheckoutAddonPopup({
+  productIds,
+  freeDelivery,
+}: {
+  productIds: string[];
+  // Set only while the order is still short of free delivery.
+  freeDelivery: { subtotal: number; threshold: number } | null;
+}) {
+  const groups = useAddonGroups(productIds);
+  const [dismissed, setDismissed] = useState(false);
 
   return (
-    <div className="border rounded-2xl px-4">
-      <p className="text-sm font-semibold pt-4 pb-1">Recommend Add-on</p>
-      <p className="text-xs text-muted-foreground pb-1">Add extras to go with your order.</p>
-      <div className="divide-y">
-        {addonsList.map((a) => (
-          <AddonRow key={a.id} addon={a} />
-        ))}
-      </div>
-    </div>
+    <Dialog
+      open={!dismissed && groups.length > 0}
+      onOpenChange={(open) => !open && setDismissed(true)}
+    >
+      {/* Bottom sheet on phones, centred card from `sm` up. */}
+      <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 top-auto bottom-0 translate-y-0 rounded-t-3xl sm:top-[50%] sm:bottom-auto sm:translate-y-[-50%] sm:max-w-md sm:rounded-3xl border-brand/60">
+        <DialogHeader className="text-left pl-5 pr-12 pt-6 pb-4">
+          <DialogTitle className="font-display text-xl">Recommend Add-on</DialogTitle>
+          <DialogDescription>Add extras to go with your order.</DialogDescription>
+        </DialogHeader>
+        {freeDelivery && (
+          <div className="mx-5 mb-4 flex items-center gap-3 rounded-2xl border border-brand/25 bg-brand/10 p-3">
+            <div className="size-10 shrink-0 grid place-items-center rounded-full bg-brand text-brand-foreground">
+              <Truck className="size-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <FreeDeliveryProgress {...freeDelivery} />
+            </div>
+          </div>
+        )}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+          {groups.map((g) => (
+            <section key={g.id}>
+              <h3 className="sticky -top-px z-10 bg-background py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                {g.title}
+              </h3>
+              <div className="divide-y divide-brand/25">
+                {g.addons.map((a) => (
+                  <AddonRow key={a.id} addon={a} />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+        <div className="border-t border-brand/25 px-5 py-4">
+          <Button
+            type="button"
+            size="lg"
+            className="h-12 w-full rounded-full text-base font-semibold"
+            onClick={() => setDismissed(true)}
+          >
+            Continue to checkout
+            <ArrowRight />
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
