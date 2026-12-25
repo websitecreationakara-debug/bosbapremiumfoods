@@ -16,6 +16,9 @@ export const categories = sqliteTable("categories", {
   parent_id: text("parent_id"),
   // Scoped to siblings (same parent_id), drag-reordered from /admin/categories.
   sort_order: integer("sort_order").notNull().default(0),
+  // Hidden from the shop and the POS sales screen, along with its subcategories
+  // and their products (see lib/hidden-categories.ts).
+  hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
   created_at: text("created_at").notNull().$defaultFn(nowIso),
 });
 

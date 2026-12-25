@@ -68,6 +68,8 @@ export type ProductVariation = {
 };
 
 export type Category = {
+  // Switched off in admin: not shown to customers or on the POS sales screen.
+  hidden: boolean;
   id: string;
   name: string;
   slug: string;

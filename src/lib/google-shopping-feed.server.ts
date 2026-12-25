@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { products } from "@/db/schema";
+import { withoutHiddenCategories } from "@/db/hidden-categories";
 import { assemble, type ProductPayload } from "./public-api.server";
 import { slugify } from "./utils";
 import { hasValidPrice, variationPrice } from "./variants";
@@ -33,7 +34,12 @@ function cleanDescription(raw: string | null, fallback: string): string {
   if (!text) return fallback;
   const { intro, tagline } = parseProductContent(text);
   const base = intro.trim() || tagline || text;
-  return base.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\s+/g, " ").trim() || fallback;
+  return (
+    base
+      .replace(/\*\*([^*]+)\*\*/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim() || fallback
+  );
 }
 
 function availabilityFor(preOrder: boolean, stock: number | null): string {
@@ -122,7 +128,7 @@ export async function buildGoogleShoppingFeedXml(): Promise<string> {
     .from(products)
     .where(eq(products.status, "published"))
     .orderBy(asc(products.sort_order));
-  const assembled = await assemble(rows);
+  const assembled = await assemble(await withoutHiddenCategories(rows));
   const items = assembled.flatMap(buildItems).map(itemXml).join("");
 
   return (

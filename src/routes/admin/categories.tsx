@@ -21,8 +21,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Fragment, useRef, useState } from "react";
-import { Trash2, Upload, ImageIcon, Loader2, X, Pencil, Check, GripVertical } from "lucide-react";
+import {
+  Trash2,
+  Upload,
+  ImageIcon,
+  Loader2,
+  X,
+  Pencil,
+  Check,
+  GripVertical,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import { toast } from "sonner";
+import { hiddenCategoryIds } from "@/lib/hidden-categories";
 import { cn } from "@/lib/utils";
 import type { Category, Media } from "@/lib/types";
 
@@ -72,6 +84,19 @@ function CategoriesAdmin() {
     setName("");
     setParentId("");
     qc.invalidateQueries({ queryKey: ["categories"] });
+  };
+
+  // Includes subcategories of a hidden parent, which are hidden along with it.
+  const hiddenIds = hiddenCategoryIds(categories);
+  const toggleHidden = async (c: Category) => {
+    try {
+      await updateCategory({ data: { id: c.id, hidden: !c.hidden } });
+    } catch (err) {
+      return toast.error(err instanceof Error ? err.message : "Failed to update category");
+    }
+    toast.success(c.hidden ? `${c.name} is showing again` : `${c.name} is now hidden`);
+    qc.invalidateQueries({ queryKey: ["categories"] });
+    qc.invalidateQueries({ queryKey: ["products"] });
   };
 
   const reparent = async (c: Category, parent_id: string | null) => {
@@ -215,9 +240,11 @@ function CategoriesAdmin() {
             className="h-9 w-48"
           />
         ) : (
-          <div className="min-w-0">
+          <div className={cn("min-w-0", hiddenIds.has(c.id) && "opacity-50")}>
             <p className="font-medium truncate">{c.name}</p>
-            <p className="text-xs text-muted-foreground truncate">{c.slug}</p>
+            <p className="text-xs text-muted-foreground truncate">
+              {hiddenIds.has(c.id) ? (c.hidden ? "Hidden" : "Hidden with its parent") : c.slug}
+            </p>
           </div>
         )}
       </div>
@@ -254,6 +281,15 @@ function CategoriesAdmin() {
             <Pencil className="size-4" />
           </Button>
         )}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => toggleHidden(c)}
+          aria-label={`${c.hidden ? "Show" : "Hide"} ${c.name}`}
+          title={c.hidden ? "Show in shop and POS" : "Hide from shop and POS"}
+        >
+          {c.hidden ? <EyeOff className="size-4 text-brand" /> : <Eye className="size-4" />}
+        </Button>
         <Button variant="ghost" size="icon" onClick={() => openImage(c)} aria-label="Image">
           <ImageIcon className="size-4" />
         </Button>
@@ -276,8 +312,8 @@ function CategoriesAdmin() {
     <div className="max-w-4xl space-y-6">
       <h1 className="font-display font-bold text-3xl">Categories</h1>
       <p className="text-sm text-muted-foreground -mt-4">
-        Drag the grip handle to reorder categories — top-level categories and each parent's
-        children reorder independently. Changes go live immediately.
+        Drag the grip handle to reorder categories — top-level categories and each parent's children
+        reorder independently. Changes go live immediately.
       </p>
       <form onSubmit={add} className="flex flex-wrap gap-2">
         <Input
