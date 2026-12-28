@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   addons,
@@ -15,7 +15,11 @@ import { requireManager } from "./_auth";
 // ============================================================
 
 export const listAddons = createServerFn({ method: "GET" }).handler(async () => {
-  return getDb().select().from(addons).orderBy(asc(addons.sort_order));
+  // A to Z; NOCASE so lowercase titles don't sink below "Z".
+  return getDb()
+    .select()
+    .from(addons)
+    .orderBy(sql`${addons.title} collate nocase`);
 });
 
 export const createAddon = createServerFn({ method: "POST" })

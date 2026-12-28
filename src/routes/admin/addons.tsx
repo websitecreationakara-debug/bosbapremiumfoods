@@ -19,7 +19,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Trash2, Upload, ImageIcon, Loader2, X, Pencil, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { Addon, AddonCollection, Media } from "@/lib/types";
@@ -164,7 +170,9 @@ function AddonsAdmin() {
   };
 
   const delCol = async (id: string) => {
-    if (!confirm("Delete this addon collection? Products using it will no longer offer these addons."))
+    if (
+      !confirm("Delete this addon collection? Products using it will no longer offer these addons.")
+    )
       return;
     try {
       await deleteAddonCollection({ data: { id } });
@@ -232,8 +240,8 @@ function AddonsAdmin() {
           <div>
             <h1 className="font-display font-bold text-3xl">Addons</h1>
             <p className="text-muted-foreground mt-1">
-              A separate catalog (rice, sauce, ikura, ...) — never shown in the shop grid and
-              never purchasable on its own. Group them into a Collection below, then attach that
+              A separate catalog (rice, sauce, ikura, ...) — never shown in the shop grid and never
+              purchasable on its own. Group them into a Collection below, then attach that
               collection to a product from its edit form.
             </p>
           </div>
@@ -268,15 +276,26 @@ function AddonsAdmin() {
                       )}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      ${a.price.toFixed(2)} · {a.stock == null ? "Unlimited stock" : `${a.stock} in stock`}
+                      ${a.price.toFixed(2)} ·{" "}
+                      {a.stock == null ? "Unlimited stock" : `${a.stock} in stock`}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <Button variant="ghost" size="icon" onClick={() => startEditAddon(a)} aria-label="Edit">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => startEditAddon(a)}
+                    aria-label="Edit"
+                  >
                     <Pencil className="size-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" onClick={() => delAddon(a.id)} aria-label="Delete">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => delAddon(a.id)}
+                    aria-label="Delete"
+                  >
                     <Trash2 className="size-4 text-destructive" />
                   </Button>
                 </div>
@@ -306,9 +325,13 @@ function AddonsAdmin() {
         ) : (
           <div className="space-y-4 mt-4">
             {addonCollections.map((c) => {
-              const memberIds = collectionItems
-                .filter((ci) => ci.addon_collection_id === c.id)
-                .map((ci) => ci.addon_id);
+              const members = new Set(
+                collectionItems
+                  .filter((ci) => ci.addon_collection_id === c.id)
+                  .map((ci) => ci.addon_id),
+              );
+              // Read order from addonsList so the chips are A to Z too.
+              const memberIds = addonsList.filter((a) => members.has(a.id)).map((a) => a.id);
               return (
                 <div key={c.id} className="bg-card border rounded-2xl p-5 space-y-4">
                   <div className="flex items-start gap-3">
@@ -323,10 +346,20 @@ function AddonsAdmin() {
                       </div>
                     </div>
                     <div className="flex gap-1 shrink-0">
-                      <Button variant="ghost" size="icon" onClick={() => startEditCol(c)} aria-label="Edit">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => startEditCol(c)}
+                        aria-label="Edit"
+                      >
                         <Pencil className="size-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => delCol(c.id)} aria-label="Delete">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => delCol(c.id)}
+                        aria-label="Delete"
+                      >
                         <Trash2 className="size-4 text-destructive" />
                       </Button>
                     </div>
@@ -342,7 +375,9 @@ function AddonsAdmin() {
                       </Button>
                     </div>
                     {memberIds.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No addons in this collection yet.</p>
+                      <p className="text-sm text-muted-foreground">
+                        No addons in this collection yet.
+                      </p>
                     ) : (
                       <div className="flex flex-wrap gap-2">
                         {memberIds.map((id) => {
@@ -355,7 +390,11 @@ function AddonsAdmin() {
                             >
                               <span className="size-6 rounded-full bg-background overflow-hidden shrink-0">
                                 {a.image_url && (
-                                  <img src={a.image_url} alt="" className="w-full h-full object-cover" />
+                                  <img
+                                    src={a.image_url}
+                                    alt=""
+                                    className="w-full h-full object-cover"
+                                  />
                                 )}
                               </span>
                               <span className="max-w-[160px] truncate">{a.title}</span>
@@ -474,7 +513,12 @@ function AddonsAdmin() {
                     )}
                     Upload
                   </Button>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setPicker((v) => !v)}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPicker((v) => !v)}
+                  >
                     <ImageIcon className="size-4 mr-1.5" /> Media library
                   </Button>
                 </div>
