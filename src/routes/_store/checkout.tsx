@@ -113,6 +113,8 @@ function Checkout() {
   const cartProductIds = [
     ...new Set(items.filter((i) => i.product.type !== "addon").map((i) => i.product.id)),
   ];
+  // Add-ons can't be ordered on their own — createOrder rejects that too.
+  const addonsOnly = items.length > 0 && cartProductIds.length === 0;
   const { user } = useAuth();
   const { data: addresses = [] } = useMyAddresses(!!user);
   const qc = useQueryClient();
@@ -930,13 +932,23 @@ function Checkout() {
             className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           />
         </div>
-        <Link
-          to="/shop"
-          className="flex items-center gap-2 border-t pt-4 text-sm font-semibold hover:text-brand transition-colors"
-        >
-          <Plus className="size-4" />
-          Add more items
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t pt-4">
+          <Link
+            to="/shop"
+            className="flex items-center gap-2 text-sm font-semibold hover:text-brand transition-colors"
+          >
+            <Plus className="size-4" />
+            Add more items
+          </Link>
+          <CheckoutAddonPopup
+            productIds={cartProductIds}
+            freeDelivery={
+              deliveryMethod === "delivery" && discountedSubtotal < threshold
+                ? { subtotal: discountedSubtotal, threshold }
+                : null
+            }
+          />
+        </div>
         <div className="border-t pt-4">
           {applied ? (
             <div className="flex items-center justify-between text-sm">
@@ -1001,10 +1013,15 @@ function Checkout() {
           </div>
         </div>
 
+        {addonsOnly && (
+          <p role="alert" className="text-sm text-destructive">
+            Add-ons can&apos;t be ordered on their own. Add a product to check out.
+          </p>
+        )}
         <Button
           type="submit"
           form="checkout-form"
-          disabled={submitting}
+          disabled={submitting || addonsOnly}
           size="lg"
           className="w-full rounded-full"
         >
@@ -1015,15 +1032,6 @@ function Checkout() {
               : `Place order — $${total.toFixed(2)}`}
         </Button>
       </aside>
-
-      <CheckoutAddonPopup
-        productIds={cartProductIds}
-        freeDelivery={
-          deliveryMethod === "delivery" && discountedSubtotal < threshold
-            ? { subtotal: discountedSubtotal, threshold }
-            : null
-        }
-      />
 
       <Dialog open={!!preview} onOpenChange={(open) => !open && setPreview(null)}>
         <DialogContent className="max-w-lg">
