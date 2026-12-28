@@ -401,8 +401,9 @@ export const createOrder = createServerFn({ method: "POST" })
     // removing it changes nothing else about what gets sent to POS). Every
     // line (plain product or variant) can be
     // linked in POS here -- same as the stock-sync loop just above -- so all
-    // of them go, not just top-level products. Addons have no POS
-    // counterpart, so they're excluded here too.
+    // of them go, not just top-level products. Addons go too, as plain lines
+    // under their own id (POS links them that way, and creates any it doesn't
+    // have yet), so they print on the invoice and count in its total.
     //
     // POS links a variable product's sizes under one shared siteProductId
     // (one product_site_link per size), so a variant line has to send the
@@ -410,20 +411,18 @@ export const createOrder = createServerFn({ method: "POST" })
     // -- sending only the variation's own id (as this used to) never matches
     // any linked product there at all, silently dropping the line.
     const parentByVariation = new Map(varRows.map((v) => [v.id, v.product_id]));
-    const posOrderItems = items
-      .filter((i) => !addonIdSet.has(i.id))
-      .map((i) => {
-        const parentId = parentByVariation.get(i.id);
-        return parentId
-          ? {
-              siteProductId: parentId,
-              quantity: i.qty,
-              unitPrice: i.price,
-              variationId: i.id,
-              title: i.title,
-            }
-          : { siteProductId: i.id, quantity: i.qty, unitPrice: i.price, title: i.title };
-      });
+    const posOrderItems = items.map((i) => {
+      const parentId = parentByVariation.get(i.id);
+      return parentId
+        ? {
+            siteProductId: parentId,
+            quantity: i.qty,
+            unitPrice: i.price,
+            variationId: i.id,
+            title: i.title,
+          }
+        : { siteProductId: i.id, quantity: i.qty, unitPrice: i.price, title: i.title };
+    });
     if (posOrderItems.length > 0) {
       // Best-effort: a missing/malformed cookie header must never block the order
       // itself from reaching POS, so this is read defensively rather than thrown.
@@ -512,7 +511,8 @@ async function adjustStockForOrderItems(
         .where(eq(product_variations.id, v.id));
       await notifyPosOfVariationEdit(v.product_id, v.id, { stock: next });
     }),
-    // Addons have no POS counterpart, so this is a plain DB-only adjustment.
+    // No stock push for addons (POS's /api/stock-sync hook back here can't
+    // write them), so this is a plain DB-only adjustment.
     ...addonRows.map(async (a) => {
       if (a.stock == null) return;
       const next = Math.max(0, a.stock + direction * (neededById.get(a.id) ?? 0));
