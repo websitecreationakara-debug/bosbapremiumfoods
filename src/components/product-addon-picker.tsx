@@ -163,7 +163,8 @@ function useAddonGroups(productIds: string[]) {
 }
 
 // Pops up when the customer lands on checkout, if anything in the basket has
-// add-ons to offer. Closing it lasts until they leave the page.
+// add-ons to offer. Once closed it stays closed unless they reopen it with the
+// button this renders in place.
 export function CheckoutAddonPopup({
   productIds,
   freeDelivery,
@@ -175,11 +176,14 @@ export function CheckoutAddonPopup({
   const groups = useAddonGroups(productIds);
   const [dismissed, setDismissed] = useState(false);
 
+  if (groups.length === 0) return null;
+
   return (
-    <Dialog
-      open={!dismissed && groups.length > 0}
-      onOpenChange={(open) => !open && setDismissed(true)}
-    >
+    <Dialog open={!dismissed} onOpenChange={(open) => setDismissed(!open)}>
+      <DialogTrigger className="flex items-center gap-2 text-sm font-semibold hover:text-brand transition-colors">
+        <Plus className="size-4" />
+        Add more add-ons
+      </DialogTrigger>
       {/* Bottom sheet on phones, centred card from `sm` up, two columns from `lg` up. */}
       <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 top-auto bottom-0 translate-y-0 rounded-t-3xl sm:top-[50%] sm:bottom-auto sm:translate-y-[-50%] sm:w-[calc(100%-4rem)] sm:max-w-md md:max-w-xl lg:max-w-3xl sm:rounded-3xl border-brand/60">
         <DialogHeader className="text-left pl-5 pr-12 pt-6 pb-4">
