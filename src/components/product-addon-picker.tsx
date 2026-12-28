@@ -13,6 +13,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { FreeDeliveryProgress } from "@/components/free-delivery-progress";
 import { Minus, Plus, ImageIcon, Truck, ArrowRight } from "lucide-react";
@@ -64,13 +65,42 @@ function AddonRow({ addon }: { addon: Addon }) {
 
   return (
     <div className="flex items-center gap-3 py-3">
-      <div className="size-14 rounded-lg bg-muted overflow-hidden shrink-0 grid place-items-center text-muted-foreground">
-        {addon.image_url ? (
-          <img src={addon.image_url} alt="" loading="lazy" className="w-full h-full object-cover" />
-        ) : (
+      {addon.image_url ? (
+        // Nested in the add-on popup, so closing the photo returns to the list.
+        <Dialog>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              className="size-14 md:size-20 rounded-2xl bg-muted overflow-hidden shrink-0 cursor-zoom-in"
+              aria-label={`View ${addon.title} photo`}
+            >
+              <img
+                src={addon.image_url}
+                alt=""
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
+            </button>
+          </DialogTrigger>
+          <DialogContent
+            aria-describedby={undefined}
+            className="w-[calc(100%-2rem)] max-w-lg rounded-3xl p-5 sm:rounded-3xl"
+          >
+            <DialogHeader className="pr-8 text-left">
+              <DialogTitle className="font-display text-lg">{addon.title}</DialogTitle>
+            </DialogHeader>
+            <img
+              src={addon.image_url}
+              alt={addon.title}
+              className="max-h-[70vh] w-full rounded-2xl object-contain"
+            />
+          </DialogContent>
+        </Dialog>
+      ) : (
+        <div className="size-14 md:size-20 rounded-2xl bg-muted shrink-0 grid place-items-center text-muted-foreground">
           <ImageIcon className="size-5" />
-        )}
-      </div>
+        </div>
+      )}
       <div className="flex-1 min-w-0">
         <p className="font-medium text-sm leading-tight line-clamp-2">{addon.title}</p>
         <p className="text-xs text-muted-foreground mt-0.5">
@@ -150,8 +180,8 @@ export function CheckoutAddonPopup({
       open={!dismissed && groups.length > 0}
       onOpenChange={(open) => !open && setDismissed(true)}
     >
-      {/* Bottom sheet on phones, centred card from `sm` up. */}
-      <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 top-auto bottom-0 translate-y-0 rounded-t-3xl sm:top-[50%] sm:bottom-auto sm:translate-y-[-50%] sm:max-w-md sm:rounded-3xl border-brand/60">
+      {/* Bottom sheet on phones, centred card from `sm` up, two columns from `lg` up. */}
+      <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 top-auto bottom-0 translate-y-0 rounded-t-3xl sm:top-[50%] sm:bottom-auto sm:translate-y-[-50%] sm:w-[calc(100%-4rem)] sm:max-w-md md:max-w-xl lg:max-w-3xl sm:rounded-3xl border-brand/60">
         <DialogHeader className="text-left pl-5 pr-12 pt-6 pb-4">
           <DialogTitle className="font-display text-xl">Recommend Add-on</DialogTitle>
           <DialogDescription>Add extras to go with your order.</DialogDescription>
@@ -172,7 +202,8 @@ export function CheckoutAddonPopup({
               <h3 className="sticky -top-px z-10 bg-background py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 {g.title}
               </h3>
-              <div className="divide-y divide-brand/25">
+              {/* The last selector drops the line under the left item of a full last row. */}
+              <div className="divide-y divide-brand/25 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:[&>*:nth-child(odd):nth-last-child(2)]:border-b-0">
                 {g.addons.map((a) => (
                   <AddonRow key={a.id} addon={a} />
                 ))}
