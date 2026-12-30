@@ -59,13 +59,11 @@ function addonToProduct(a: Addon): Product {
 
 // The stepper shows and changes how many are in the cart, so totals and the
 // free-delivery bar follow every click.
-// `phone` pins the phone layout for the downloaded image, whatever the window size.
-function AddonRow({ addon, phone = false }: { addon: Addon; phone?: boolean }) {
+function AddonRow({ addon }: { addon: Addon }) {
   const { items, add, setQty } = useCart();
   const key = lineKey(addon.id);
   const qty = items.find((i) => itemKey(i) === key)?.qty ?? 0;
   const soldOut = addon.stock === 0;
-  const photoSize = phone ? "size-14" : "size-14 md:size-20";
 
   return (
     <div className="flex items-center gap-3 py-1.5">
@@ -75,13 +73,13 @@ function AddonRow({ addon, phone = false }: { addon: Addon; phone?: boolean }) {
           <DialogTrigger asChild>
             <button
               type="button"
-              className={`${photoSize} rounded-2xl bg-muted overflow-hidden shrink-0 cursor-zoom-in`}
+              className="size-14 md:size-20 rounded-2xl bg-muted overflow-hidden shrink-0 cursor-zoom-in"
               aria-label={`View ${addon.title} photo`}
             >
               <img
                 src={addon.image_url}
                 alt=""
-                loading={phone ? "eager" : "lazy"}
+                loading="lazy"
                 className="w-full h-full object-cover"
               />
             </button>
@@ -101,9 +99,7 @@ function AddonRow({ addon, phone = false }: { addon: Addon; phone?: boolean }) {
           </DialogContent>
         </Dialog>
       ) : (
-        <div
-          className={`${photoSize} rounded-2xl bg-muted shrink-0 grid place-items-center text-muted-foreground`}
-        >
+        <div className="size-14 md:size-20 rounded-2xl bg-muted shrink-0 grid place-items-center text-muted-foreground">
           <ImageIcon className="size-5" />
         </div>
       )}
@@ -140,6 +136,30 @@ function AddonRow({ addon, phone = false }: { addon: Addon; phone?: boolean }) {
   );
 }
 
+// One add-on in the downloaded image. There is nothing to tap in a picture, so it
+// is only the photo, name and price, with the photo as large as the column allows.
+function AddonCard({ addon }: { addon: Addon }) {
+  return (
+    <div>
+      {addon.image_url ? (
+        <img
+          src={addon.image_url}
+          alt=""
+          className="aspect-square w-full rounded-2xl bg-muted object-cover"
+        />
+      ) : (
+        <div className="aspect-square w-full rounded-2xl bg-muted grid place-items-center text-muted-foreground">
+          <ImageIcon className="size-6" />
+        </div>
+      )}
+      <p className="mt-1.5 text-[13px] font-medium leading-tight">{addon.title}</p>
+      <p className="mt-0.5 text-sm font-bold text-brand">
+        {addon.stock === 0 ? "Out of stock" : `$${addon.price.toFixed(2)}`}
+      </p>
+    </div>
+  );
+}
+
 // The add-on collections linked to the basket's products, titled and ordered as
 // set up under Admin > Addons, each with its published add-ons. An add-on in
 // several collections is listed once, under the first.
@@ -166,19 +186,6 @@ function useAddonGroups(productIds: string[]) {
       return { id: c.id, title: c.title, addons };
     })
     .filter((g) => g.addons.length > 0);
-}
-
-function FreeDeliveryBanner(props: { subtotal: number; threshold: number }) {
-  return (
-    <div className="mx-5 mb-2 flex items-center gap-3 rounded-2xl border border-brand/25 bg-brand/10 p-2">
-      <div className="size-10 shrink-0 grid place-items-center rounded-full bg-brand text-brand-foreground">
-        <Truck className="size-5" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <FreeDeliveryProgress {...props} />
-      </div>
-    </div>
-  );
 }
 
 // Width of the downloaded image in CSS pixels; saved at 3x for phone screens.
@@ -259,7 +266,16 @@ export function CheckoutAddonPopup({
             </Button>
           )}
         </DialogHeader>
-        {freeDelivery && <FreeDeliveryBanner {...freeDelivery} />}
+        {freeDelivery && (
+          <div className="mx-5 mb-2 flex items-center gap-3 rounded-2xl border border-brand/25 bg-brand/10 p-2">
+            <div className="size-10 shrink-0 grid place-items-center rounded-full bg-brand text-brand-foreground">
+              <Truck className="size-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <FreeDeliveryProgress {...freeDelivery} />
+            </div>
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
           {groups.map((g) => (
             <section key={g.id}>
@@ -290,40 +306,27 @@ export function CheckoutAddonPopup({
           <div aria-hidden inert className="pointer-events-none fixed left-[-9999px] top-0">
             <div
               ref={shot.ref}
-              className="bg-background text-foreground"
+              className="bg-background text-foreground px-3 pt-5 pb-4"
               style={{ width: PHONE_WIDTH }}
             >
-              <div className="space-y-1.5 px-5 pt-6 pb-2">
-                <p className="font-display text-xl font-semibold leading-none tracking-tight">
-                  Recommend Add-on
-                </p>
-                <p className="text-sm text-muted-foreground">Add extras to go with your order.</p>
-              </div>
-              {freeDelivery && <FreeDeliveryBanner {...freeDelivery} />}
-              <div className="px-5 pb-2">
-                {groups.map((g) => (
-                  <section key={g.id}>
-                    <h3 className="py-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      {g.title}
-                    </h3>
-                    <div className="divide-y divide-brand/25">
-                      {g.addons.map((a) => (
-                        <AddonRow key={a.id} addon={a} phone />
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-              <div className="border-t border-brand/25 px-5 py-3">
-                <Button
-                  type="button"
-                  size="lg"
-                  className="h-10 w-full rounded-full text-base font-semibold"
-                >
-                  Continue to checkout
-                  <ArrowRight />
-                </Button>
-              </div>
+              <p className="font-display text-2xl font-bold leading-none tracking-tight">
+                Recommend Add-on
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Add extras to go with your order.
+              </p>
+              {groups.map((g) => (
+                <section key={g.id} className="mt-4">
+                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    {g.title}
+                  </h3>
+                  <div className="grid grid-cols-3 gap-x-2 gap-y-3">
+                    {g.addons.map((a) => (
+                      <AddonCard key={a.id} addon={a} />
+                    ))}
+                  </div>
+                </section>
+              ))}
             </div>
           </div>
         )}
