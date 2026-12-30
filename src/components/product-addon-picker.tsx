@@ -64,7 +64,7 @@ function AddonRow({ addon }: { addon: Addon }) {
   const soldOut = addon.stock === 0;
 
   return (
-    <div className="flex items-center gap-3 py-3">
+    <div className="flex items-center gap-3 py-1.5">
       {addon.image_url ? (
         // Nested in the add-on popup, so closing the photo returns to the list.
         <Dialog>
@@ -184,14 +184,14 @@ export function CheckoutAddonPopup({
         <Plus className="size-4" />
         Add more add-ons
       </DialogTrigger>
-      {/* Bottom sheet on phones, centred card from `sm` up, two columns from `lg` up. */}
-      <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 top-auto bottom-0 translate-y-0 rounded-t-3xl sm:top-[50%] sm:bottom-auto sm:translate-y-[-50%] sm:w-[calc(100%-4rem)] sm:max-w-md md:max-w-xl lg:max-w-3xl sm:rounded-3xl border-brand/60">
-        <DialogHeader className="text-left pl-5 pr-12 pt-6 pb-4">
+      {/* Bottom sheet on phones, centred card from `sm` up, three columns from `lg` up. */}
+      <DialogContent className="flex max-h-[95dvh] flex-col gap-0 overflow-hidden p-0 top-auto bottom-0 translate-y-0 rounded-t-3xl sm:top-[50%] sm:bottom-auto sm:translate-y-[-50%] sm:w-[calc(100%-4rem)] sm:max-w-md md:max-w-xl lg:max-w-5xl xl:max-w-6xl sm:rounded-3xl border-brand/60">
+        <DialogHeader className="text-left pl-5 pr-12 pt-4 pb-2">
           <DialogTitle className="font-display text-xl">Recommend Add-on</DialogTitle>
           <DialogDescription>Add extras to go with your order.</DialogDescription>
         </DialogHeader>
         {freeDelivery && (
-          <div className="mx-5 mb-4 flex items-center gap-3 rounded-2xl border border-brand/25 bg-brand/10 p-3">
+          <div className="mx-5 mb-2 flex items-center gap-3 rounded-2xl border border-brand/25 bg-brand/10 p-2">
             <div className="size-10 shrink-0 grid place-items-center rounded-full bg-brand text-brand-foreground">
               <Truck className="size-5" />
             </div>
@@ -200,14 +200,14 @@ export function CheckoutAddonPopup({
             </div>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
           {groups.map((g) => (
             <section key={g.id}>
-              <h3 className="sticky -top-px z-10 bg-background py-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <h3 className="sticky -top-px z-10 bg-background py-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 {g.title}
               </h3>
-              {/* The last selector drops the line under the left item of a full last row. */}
-              <div className="divide-y divide-brand/25 lg:grid lg:grid-cols-2 lg:gap-x-8 lg:[&>*:nth-child(odd):nth-last-child(2)]:border-b-0">
+              {/* The last two selectors drop the lines under every item of the last row. */}
+              <div className="divide-y divide-brand/25 lg:grid lg:grid-cols-3 lg:gap-x-6 lg:[&>*:nth-child(3n+1):nth-last-child(-n+3)]:border-b-0 lg:[&>*:nth-child(3n+1):nth-last-child(-n+3)~*]:border-b-0">
                 {g.addons.map((a) => (
                   <AddonRow key={a.id} addon={a} />
                 ))}
@@ -215,11 +215,11 @@ export function CheckoutAddonPopup({
             </section>
           ))}
         </div>
-        <div className="border-t border-brand/25 px-5 py-4">
+        <div className="border-t border-brand/25 px-5 py-3">
           <Button
             type="button"
             size="lg"
-            className="h-12 w-full rounded-full text-base font-semibold"
+            className="h-10 w-full rounded-full text-base font-semibold"
             onClick={() => setDismissed(true)}
           >
             Continue to checkout
