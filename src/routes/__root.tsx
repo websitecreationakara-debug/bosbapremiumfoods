@@ -220,6 +220,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap",
+        // Lets the admin add-on image download read these rules and embed the font.
+        crossOrigin: "anonymous",
       },
     ],
   }),
