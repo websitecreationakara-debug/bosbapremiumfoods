@@ -79,6 +79,7 @@
     "jspdf-autotable": "^5.0.8",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.575.0",
+    "modern-screenshot": "^4.7.0",
     "motion": "^13.0.0",
     "postprocessing": "^6.39.4",
     "prop-types": "^15.8.1",

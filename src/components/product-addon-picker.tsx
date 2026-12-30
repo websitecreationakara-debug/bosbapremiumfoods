@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   useAddons,
   useAddonCollections,
   useAddonCollectionItems,
   useProductAddonCollections,
 } from "@/hooks/use-products";
+import { useAuth } from "@/hooks/use-auth";
 import { useCart, itemKey, lineKey } from "@/hooks/use-cart";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FreeDeliveryProgress } from "@/components/free-delivery-progress";
-import { Minus, Plus, ImageIcon, Truck, ArrowRight } from "lucide-react";
+import { Minus, Plus, ImageIcon, Truck, ArrowRight, Download } from "lucide-react";
 import type { Addon, Product } from "@/lib/types";
 
 // Addons live in their own table/catalog (never the shop grid, never buyable
@@ -57,11 +59,13 @@ function addonToProduct(a: Addon): Product {
 
 // The stepper shows and changes how many are in the cart, so totals and the
 // free-delivery bar follow every click.
-function AddonRow({ addon }: { addon: Addon }) {
+// `phone` pins the phone layout for the downloaded image, whatever the window size.
+function AddonRow({ addon, phone = false }: { addon: Addon; phone?: boolean }) {
   const { items, add, setQty } = useCart();
   const key = lineKey(addon.id);
   const qty = items.find((i) => itemKey(i) === key)?.qty ?? 0;
   const soldOut = addon.stock === 0;
+  const photoSize = phone ? "size-14" : "size-14 md:size-20";
 
   return (
     <div className="flex items-center gap-3 py-1.5">
@@ -71,13 +75,13 @@ function AddonRow({ addon }: { addon: Addon }) {
           <DialogTrigger asChild>
             <button
               type="button"
-              className="size-14 md:size-20 rounded-2xl bg-muted overflow-hidden shrink-0 cursor-zoom-in"
+              className={`${photoSize} rounded-2xl bg-muted overflow-hidden shrink-0 cursor-zoom-in`}
               aria-label={`View ${addon.title} photo`}
             >
               <img
                 src={addon.image_url}
                 alt=""
-                loading="lazy"
+                loading={phone ? "eager" : "lazy"}
                 className="w-full h-full object-cover"
               />
             </button>
@@ -97,7 +101,9 @@ function AddonRow({ addon }: { addon: Addon }) {
           </DialogContent>
         </Dialog>
       ) : (
-        <div className="size-14 md:size-20 rounded-2xl bg-muted shrink-0 grid place-items-center text-muted-foreground">
+        <div
+          className={`${photoSize} rounded-2xl bg-muted shrink-0 grid place-items-center text-muted-foreground`}
+        >
           <ImageIcon className="size-5" />
         </div>
       )}
@@ -162,6 +168,52 @@ function useAddonGroups(productIds: string[]) {
     .filter((g) => g.addons.length > 0);
 }
 
+function FreeDeliveryBanner(props: { subtotal: number; threshold: number }) {
+  return (
+    <div className="mx-5 mb-2 flex items-center gap-3 rounded-2xl border border-brand/25 bg-brand/10 p-2">
+      <div className="size-10 shrink-0 grid place-items-center rounded-full bg-brand text-brand-foreground">
+        <Truck className="size-5" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <FreeDeliveryProgress {...props} />
+      </div>
+    </div>
+  );
+}
+
+// Width of the downloaded image in CSS pixels; saved at 3x for phone screens.
+const PHONE_WIDTH = 390;
+
+// Saves the node it is attached to as a PNG. The node is only mounted while
+// saving, so `render` must be true for `ref` to be set.
+function useImageDownload(filename: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function download() {
+    setSaving(true);
+    try {
+      // Loaded on demand: only admins ever need it.
+      const { domToPng } = await import("modern-screenshot");
+      await new Promise((done) => requestAnimationFrame(done));
+      const node = ref.current;
+      if (!node) throw new Error("Nothing to capture");
+      await Promise.all(Array.from(node.querySelectorAll("img"), (img) => img.decode()));
+      const link = document.createElement("a");
+      link.href = await domToPng(node, { scale: 3 });
+      link.download = filename;
+      link.click();
+    } catch (error) {
+      console.error(error);
+      toast.error("Could not create the image. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return { ref, saving, download };
+}
+
 // Pops up when the customer lands on checkout, if anything in the basket has
 // add-ons to offer. Once closed it stays closed unless they reopen it with the
 // button this renders in place.
@@ -175,6 +227,8 @@ export function CheckoutAddonPopup({
 }) {
   const groups = useAddonGroups(productIds);
   const [dismissed, setDismissed] = useState(false);
+  const { isAdmin } = useAuth();
+  const shot = useImageDownload("recommend-add-on.png");
 
   if (groups.length === 0) return null;
 
@@ -186,20 +240,26 @@ export function CheckoutAddonPopup({
       </DialogTrigger>
       {/* Bottom sheet on phones, centred card from `sm` up, three columns from `lg` up. */}
       <DialogContent className="flex max-h-[95dvh] flex-col gap-0 overflow-hidden p-0 top-auto bottom-0 translate-y-0 rounded-t-3xl sm:top-[50%] sm:bottom-auto sm:translate-y-[-50%] sm:w-[calc(100%-4rem)] sm:max-w-md md:max-w-xl lg:max-w-5xl xl:max-w-6xl sm:rounded-3xl border-brand/60">
-        <DialogHeader className="text-left pl-5 pr-12 pt-4 pb-2">
-          <DialogTitle className="font-display text-xl">Recommend Add-on</DialogTitle>
-          <DialogDescription>Add extras to go with your order.</DialogDescription>
-        </DialogHeader>
-        {freeDelivery && (
-          <div className="mx-5 mb-2 flex items-center gap-3 rounded-2xl border border-brand/25 bg-brand/10 p-2">
-            <div className="size-10 shrink-0 grid place-items-center rounded-full bg-brand text-brand-foreground">
-              <Truck className="size-5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <FreeDeliveryProgress {...freeDelivery} />
-            </div>
+        <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0 text-left pl-5 pr-12 pt-4 pb-2">
+          <div className="space-y-1.5">
+            <DialogTitle className="font-display text-xl">Recommend Add-on</DialogTitle>
+            <DialogDescription>Add extras to go with your order.</DialogDescription>
           </div>
-        )}
+          {isAdmin && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0 rounded-full"
+              onClick={shot.download}
+              disabled={shot.saving}
+            >
+              <Download />
+              {shot.saving ? "Preparing..." : "Download"}
+            </Button>
+          )}
+        </DialogHeader>
+        {freeDelivery && <FreeDeliveryBanner {...freeDelivery} />}
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
           {groups.map((g) => (
             <section key={g.id}>
@@ -226,6 +286,47 @@ export function CheckoutAddonPopup({
             <ArrowRight />
           </Button>
         </div>
+        {shot.saving && (
+          <div aria-hidden inert className="pointer-events-none fixed left-[-9999px] top-0">
+            <div
+              ref={shot.ref}
+              className="bg-background text-foreground"
+              style={{ width: PHONE_WIDTH }}
+            >
+              <div className="space-y-1.5 px-5 pt-6 pb-2">
+                <p className="font-display text-xl font-semibold leading-none tracking-tight">
+                  Recommend Add-on
+                </p>
+                <p className="text-sm text-muted-foreground">Add extras to go with your order.</p>
+              </div>
+              {freeDelivery && <FreeDeliveryBanner {...freeDelivery} />}
+              <div className="px-5 pb-2">
+                {groups.map((g) => (
+                  <section key={g.id}>
+                    <h3 className="py-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      {g.title}
+                    </h3>
+                    <div className="divide-y divide-brand/25">
+                      {g.addons.map((a) => (
+                        <AddonRow key={a.id} addon={a} phone />
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+              <div className="border-t border-brand/25 px-5 py-3">
+                <Button
+                  type="button"
+                  size="lg"
+                  className="h-10 w-full rounded-full text-base font-semibold"
+                >
+                  Continue to checkout
+                  <ArrowRight />
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
